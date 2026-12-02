@@ -77,7 +77,7 @@ export async function checkUnlocks(userId: string) {
     if (!fresh) continue;
     bus.publish(`alliance:${id}`, { type: 'game:unlocked' });
     const [a] = await sql`select name from alliances where id = ${id}`;
-    for (const m of s.members) void push(m.userId, { title: `Game night is open in ${a!.name}`, body: 'Everyone finished today.', data: { allianceId: id }, collapseKey: `game-${id}` }, 'system');
+    for (const m of s.members) void push(m.userId, { title: `Game night is open in ${a!.name}`, body: 'Everyone finished today.', data: { allianceId: id, open: 'game' }, collapseKey: `game-${id}` }, 'system');
   }
 }
 
@@ -306,7 +306,7 @@ export function socketClosed(userId: string, ctx: SocketCtx) {
       // Backgrounded or dropped mid-game: one push, so they can come back within the grace period.
       if (['role', 'round', 'vote'].includes(g.phase) && !p.toldStillOn) {
         p.toldStillOn = true;
-        void push(userId, { title: 'Your game is still on', body: 'Come back in the next few seconds to keep playing.', data: { allianceId: g.allianceId }, collapseKey: `game-${g.id}` }, 'system');
+        void push(userId, { title: 'Your game is still on', body: 'Come back in the next few seconds to keep playing.', data: { allianceId: g.allianceId, open: 'game' }, collapseKey: `game-${g.id}` }, 'system');
       }
     }
   }
@@ -395,7 +395,7 @@ export async function gameRoutes(app: FastifyInstance) {
       const [fresh] = await sql`insert into game_nudges (alliance_id, user_id, local_date) values (${req.params.id}, ${m.userId}, ${await localToday(sql, m.userId)}) on conflict do nothing returning 1`;
       if (!fresh) continue;
       sent++;
-      void push(m.userId, { title: `${firstName(me!.display_name)} is waiting on you in ${a!.name}`, body: 'Finish today\'s tasks to open game night.', data: { allianceId: req.params.id }, collapseKey: `nudge-${req.params.id}` }, 'system');
+      void push(m.userId, { title: `${firstName(me!.display_name)} is waiting on you in ${a!.name}`, body: 'Finish today\'s tasks to open game night.', data: { allianceId: req.params.id, open: 'today' }, collapseKey: `nudge-${req.params.id}` }, 'system');
     }
     return reply.send({ sent });
   });

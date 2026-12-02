@@ -137,7 +137,7 @@ export async function studentRoutes(app: FastifyInstance) {
     const [fresh] = await sql`insert into lead_nudges (alliance_id, user_id, local_date) values (${a.id}, ${m.user_id}, ${await localToday(sql, m.user_id)}) on conflict do nothing returning 1`;
     if (!fresh) throw new HttpError(409, 'already_nudged');
     const [me] = await sql`select display_name from users where id = ${req.userId}`;
-    void push(m.user_id, { title: `${firstName(me!.display_name)} is cheering you on`, body: `Keep going on ${a.name}.`, data: { allianceId: a.id }, collapseKey: `lead-nudge-${a.id}` }, 'system');
+    void push(m.user_id, { title: `${firstName(me!.display_name)} is cheering you on`, body: `Keep going on ${a.name}.`, data: { allianceId: a.id, open: 'today' }, collapseKey: `lead-nudge-${a.id}` }, 'system');
     return reply.code(204).send();
   });
 

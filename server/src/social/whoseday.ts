@@ -515,7 +515,7 @@ export function whoseDaySocketClosed(userId: string, ctx: SocketCtx) {
     p.graceTimer = setTimeout(() => markAbsent(g, p), wdTiming.graceMs);
     if (['round', 'reveal'].includes(g.phase) && !p.toldStillOn) {
       p.toldStillOn = true;
-      void push(userId, { title: 'Your game is still on', body: 'Come back in the next few seconds to keep playing.', data: { allianceId: g.allianceId }, collapseKey: `game-${g.id}` }, 'system');
+      void push(userId, { title: 'Your game is still on', body: 'Come back in the next few seconds to keep playing.', data: { allianceId: g.allianceId, open: 'game' }, collapseKey: `game-${g.id}` }, 'system');
     }
   }
 }
