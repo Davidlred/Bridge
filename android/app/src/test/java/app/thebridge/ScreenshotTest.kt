@@ -534,6 +534,10 @@ class ScreenshotTest {
             "theirs":{"shots":[{"cell":11,"hit":true},{"cell":12,"hit":true},{"cell":44,"hit":false}],"ships":[{"cells":[11,12]}],"left":4},"last":{"by":"u1","cell":12,"hit":true,"sunk":[11,12]}}""", turn = "u2"),
             loading = false, now = now), app.thebridge.feature.arcade.MatchActions())
     }
+    @Test fun arcFleetPlace() = snap("arc-fleet-place") {
+        app.thebridge.feature.arcade.MatchScreen(app.thebridge.feature.arcade.MatchUi(match("fleet", """{"players":["u1","u2"],"next":null,"size":10,"placed":{"u1":false,"u2":true},
+            "mine":{"ships":null,"shots":[]},"theirs":{"shots":[],"ships":[],"left":5}}""", turn = null), loading = false, now = now), app.thebridge.feature.arcade.MatchActions())
+    }
     @Test fun arcResult() = snap("arc-result") {
         app.thebridge.feature.arcade.MatchScreen(app.thebridge.feature.arcade.MatchUi(match("word", """{"game":"word","letters":[],"seconds":80,"players":["u2","u1"],"rounds":{"u2":{"ended":true,"score":42,"found":[{"w":"stone","pts":4}]},"u1":{"ended":true,"score":52,"found":[{"w":"lights","pts":6}]}}}""",
             turn = null, status = "done", winner = "u1", scores = mapOf("u1" to 52, "u2" to 42)).copy(result = "played"), loading = false, now = now), app.thebridge.feature.arcade.MatchActions())

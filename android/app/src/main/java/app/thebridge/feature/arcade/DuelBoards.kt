@@ -272,14 +272,9 @@ fun FleetGame(m: MatchDto, v: FleetView, busy: Boolean, send: (JsonObject) -> Un
     val sunkByMe = 5 - v.theirs.left
     val myShips = v.mine.ships.orEmpty()
     val myLeft = myShips.count { s -> !s.cells.all { it in v.mine.shots } }
-    HeaderStrip(myName(m), stringResource(R.string.arc_fleet_afloat, myLeft), turnText(m), them, stringResource(R.string.arc_fleet_afloat, v.theirs.left), m.myTurn)
-    if (!placed) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(c.s2, RoundedCornerShape(20.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.arc_fleet_intro), style = BType.body(15, lineHeight = 1.5f), color = c.ink)
-            PrimaryButton(stringResource(R.string.arc_fleet_place), { send(buildJsonObject { put("t", "auto") }) }, enabled = !busy)
-        }
-        return
-    }
+    val middle = if (v.next == null && !m.done && v.placed[m.opponent?.id] == true && !placed) stringResource(R.string.arc_fleet_them_ready, them) else turnText(m)
+    HeaderStrip(myName(m), stringResource(R.string.arc_fleet_afloat, myLeft), middle, them, stringResource(R.string.arc_fleet_afloat, v.theirs.left), m.myTurn)
+    if (!placed) { FleetPlacement(m.id, busy, send); return }
     if (v.next == null && !m.done) Text(stringResource(R.string.arc_fleet_wait_place, them), style = BType.body(14), color = c.mut, modifier = Modifier.padding(horizontal = 16.dp))
     Text(stringResource(R.string.arc_fleet_their_waters, them).uppercase(), style = BType.label(10f, 0.12f), color = c.mut, modifier = Modifier.padding(horizontal = 16.dp))
     val fired = v.theirs.shots.associateBy { it.cell }
@@ -302,6 +297,81 @@ fun FleetGame(m: MatchDto, v: FleetView, busy: Boolean, send: (JsonObject) -> Un
         FleetCell(cell, listOfNotNull(if (ship) stringResource(R.string.arc_fleet_ship) else null, if (hit) stringResource(if (ship) R.string.arc_fleet_hit else R.string.arc_fleet_miss) else null).joinToString(", ").ifEmpty { null },
             when { ship && hit -> c.bad; ship -> c.ink2; hit -> c.track; else -> c.s1 }, mark = hit, onClick = null)
     }
+}
+
+/** One ship on the grid, as the server takes it: top-left square, length, across or down. */
+data class ShipSpot(val x: Int, val y: Int, val len: Int, val across: Boolean) {
+    val cells: List<Int> get() = List(len) { i -> if (across) y * 10 + x + i else (y + i) * 10 + x }
+    fun fits() = x >= 0 && y >= 0 && (if (across) x + len <= 10 && y < 10 else y + len <= 10 && x < 10)
+}
+val FLEET = listOf(5, 4, 3, 3, 2)
+
+/** One ship of each length at random, all inside the grid and none overlapping. */
+fun shuffleFleet(rand: kotlin.random.Random = kotlin.random.Random.Default): List<ShipSpot> {
+    while (true) {
+        val used = mutableSetOf<Int>(); val out = mutableListOf<ShipSpot>()
+        for (len in FLEET) {
+            val s = (0 until 200).asSequence().map { ShipSpot(rand.nextInt(10), rand.nextInt(10), len, rand.nextBoolean()) }
+                .firstOrNull { it.fits() && it.cells.none(used::contains) } ?: break
+            used += s.cells; out += s
+        }
+        if (out.size == FLEET.size) return out
+    }
+}
+
+/**
+ * Hiding the fleet: tap a square to put the chosen ship there (it starts at that square, going across or down),
+ * tap a ship on the grid to pick it up again. Shuffle lays them all out at random. Ready sends them.
+ */
+@Composable
+private fun FleetPlacement(matchId: String, busy: Boolean, send: (JsonObject) -> Unit) {
+    val c = LocalBridgeColors.current
+    val spots = remember(matchId) { mutableStateListOf<ShipSpot?>(*arrayOfNulls(FLEET.size)) }
+    var chosen by remember(matchId) { mutableStateOf(0) }
+    var across by remember(matchId) { mutableStateOf(true) }
+    var note by remember(matchId) { mutableStateOf<Int?>(null) }
+    val owner = buildMap { spots.forEachIndexed { i, s -> s?.cells?.forEach { put(it, i) } } }
+    val nextEmpty = { spots.indexOfFirst { it == null }.takeIf { it >= 0 } ?: chosen }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(c.s2, RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.arc_fleet_intro), style = BType.body(14, lineHeight = 1.5f), color = c.ink)
+        // The five ships; the chosen one is outlined.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FLEET.forEachIndexed { i, len ->
+                val picked = i == chosen
+                val chipLabel = stringResource(if (spots[i] != null) R.string.arc_fleet_chip_placed else R.string.arc_fleet_chip, len)
+                Row(Modifier.clip(RoundedCornerShape(8.dp)).border(if (picked) 2.dp else 1.dp, if (picked) c.ink else c.line, RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) { chosen = i; note = null }.heightIn(min = 44.dp).padding(horizontal = 6.dp)
+                    .semantics { selected = picked; contentDescription = chipLabel },
+                    horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(len) { Box(Modifier.size(6.dp, 12.dp).clip(RoundedCornerShape(2.dp)).background(if (spots[i] != null) c.ink2 else c.mut)) }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(stringResource(if (across) R.string.arc_fleet_across else R.string.arc_fleet_down), { across = !across }, modifier = Modifier.weight(1f))
+            SecondaryButton(stringResource(R.string.arc_fleet_shuffle), { shuffleFleet().forEachIndexed { i, s -> spots[i] = s }; note = null }, modifier = Modifier.weight(1f))
+        }
+        note?.let { Text(stringResource(it), style = BType.body(13), color = c.warn, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+    }
+    FleetGrid(Modifier.padding(horizontal = 16.dp)) { cell ->
+        val i = owner[cell]
+        val label = if (i != null) stringResource(R.string.arc_fleet_ship) else null
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(if (i != null) c.ink2 else c.s1)
+            .clickable(role = Role.Button, onClickLabel = stringResource(if (i != null) R.string.arc_fleet_pick_up else R.string.arc_fleet_put_here)) {
+                if (i != null) { spots[i] = null; chosen = i; note = null; return@clickable }
+                val s = ShipSpot(cell % 10, cell / 10, FLEET[chosen], across)
+                when {
+                    !s.fits() -> note = R.string.arc_fleet_no_room
+                    s.cells.any { owner[it] != null && owner[it] != chosen } -> note = R.string.arc_fleet_overlap
+                    else -> { spots[chosen] = s; note = null; chosen = nextEmpty() }
+                }
+            }
+            .semantics { contentDescription = listOfNotNull("${'A' + cell % 10}${cell / 10 + 1}", label).joinToString(", ") })
+    }
+    PrimaryButton(stringResource(R.string.arc_fleet_ready), {
+        send(buildJsonObject { put("t", "place"); putJsonArray("ships") { spots.filterNotNull().forEach { s -> add(buildJsonObject { put("x", s.x); put("y", s.y); put("len", s.len); put("across", s.across) }) } } })
+    }, enabled = !busy && spots.all { it != null }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 }
 
 @Composable

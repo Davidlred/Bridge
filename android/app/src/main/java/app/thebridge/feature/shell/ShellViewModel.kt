@@ -55,6 +55,10 @@ class ShellViewModel @Inject constructor(
     fun setAppearance(mode: String) = viewModelScope.launch { appearanceStore.set(mode) }
     /** Invite code from a Play Store install that started on thebridge.app/join (once per install). */
     suspend fun installInvite(): String? = inviteReferrer.takeCode()
+    /** The goal this user joined an alliance with (its Community holds the game card): the cached list, else the server. */
+    suspend fun goalForAlliance(id: String): String? =
+        social.alliances().first().firstOrNull { it.id == id }?.goalId
+            ?: runCatching { api2.alliances() }.getOrNull()?.firstOrNull { it.id == id }?.goalId
     val analyticsOn = analytics.enabled
     fun setAnalytics(on: Boolean) = viewModelScope.launch { analytics.setEnabled(on) }
     private companion object { val COACH_READS_JOURNAL = androidx.datastore.preferences.core.booleanPreferencesKey("coach_reads_journal") }

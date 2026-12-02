@@ -125,6 +125,7 @@ fun CupGame(m: MatchDto, v: CupView, busy: Boolean, send: (JsonObject) -> Unit) 
         other?.name.orEmpty(), stringResource(R.string.arc_cup_left, theirCups.size), m.myTurn)
     val spots = v.spots[other?.id].orEmpty()
     var aim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var padAim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val last = v.last?.takeIf { it.by == m.you }
     val frame = playback(last?.path?.let { p -> Recording(listOf(0), p.map { listOf(it[0], it[1]) }) }, v.turns.sum() * 2 + (2 - v.throwsLeft))
     val canThrow = m.myTurn && !busy
@@ -151,7 +152,7 @@ fun CupGame(m: MatchDto, v: CupView, busy: Boolean, send: (JsonObject) -> Unit) 
             if (i in theirCups) { drawCircle(Surfaces.cup, cupPx, o); drawCircle(Surfaces.cupRim, cupPx, o, style = Stroke(3f)) }
             else drawCircle(Color.White.copy(alpha = .5f), cupPx, o, style = Stroke(2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
         }
-        aim?.let { (a, pw) ->
+        (aim ?: padAim)?.let { (a, pw) ->
             val d = 0.9 + pw * 1.2
             val land = p(sin(a.toDouble()) * d, cos(a.toDouble()) * d)
             val from = p(0.0, 0.05)
@@ -162,6 +163,7 @@ fun CupGame(m: MatchDto, v: CupView, busy: Boolean, send: (JsonObject) -> Unit) 
         drawCircle(Color.White, size.width * .025f, ball)
     }
     Text(stringResource(R.string.arc_cup_hint), style = BType.body(12), color = c.mut, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    AimPad(padAim, { padAim = it }, AimRange(0.55f), canThrow, fire)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val perk = m.you in v.perks && m.you !in v.perkUsed
         if (m.you in v.perks) InfoTile(stringResource(R.string.arc_streak_bonus), stringResource(if (perk) R.string.arc_cup_rerack else R.string.arc_perk_used), Modifier.weight(1f), accent = perk,
@@ -192,6 +194,7 @@ fun PoolGame(m: MatchDto, v: PoolView, busy: Boolean, send: (JsonObject) -> Unit
     val rec = v.last?.rec
     val frame = playback(rec, v.shots)
     var aim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var padAim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val canShoot = m.myTurn && !busy && (rec == null || frame >= rec.frames.size - 1)
     val fire by rememberUpdatedState<(Float, Float) -> Unit> { a, p -> if (canShoot) send(buildJsonObject { put("angle", a.toDouble()); put("power", p.toDouble()) }) }
     val cue = v.balls.firstOrNull { it.id == 0 }
@@ -227,13 +230,14 @@ fun PoolGame(m: MatchDto, v: PoolView, busy: Boolean, send: (JsonObject) -> Unit
             val (x, y) = positions[b.id] ?: return@forEach
             ball(b.id, p(x, y), r)
         }
-        val a = aim
+        val a = aim ?: padAim
         if (a != null && cue != null && !cue.potted) {
             val from = p(cue.x, cue.y)
             val dir = Offset(cos(a.first), sin(a.first))
             drawLine(Color.White.copy(alpha = .7f), from, from + dir * (w * (.15f + a.second * .5f)), 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
         }
     }
+    AimPad(padAim, { padAim = it }, AimRange(null), canShoot, fire)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         InfoTile(stringResource(R.string.arc_pool_you_have), stringResource(groupName(mine)), Modifier.weight(1f))
         val l = v.last

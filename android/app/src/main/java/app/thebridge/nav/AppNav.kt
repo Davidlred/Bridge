@@ -257,6 +257,20 @@ private fun MainShell(shell: ShellViewModel, offlineBannerShown: Boolean) {
     // Hide the bar on full-screen flows
     // Installed from an invite page: open that invite once the app is signed in.
     LaunchedEffect(Unit) { shell.installInvite()?.let { nav.navigate(InvitePreview(it)) } }
+    // A tapped push: the match, the bracket, the alliance's game card, its chat, Messages or Today.
+    val pushLink by app.thebridge.data.PushLinks.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pushLink) {
+        val d = app.thebridge.data.PushLinks.take() ?: return@LaunchedEffect
+        val alliance = d["allianceId"]
+        when {
+            d["matchId"] != null -> nav.navigate(Match(d.getValue("matchId")))
+            d["bracketId"] != null -> nav.navigate(Pairings(d.getValue("bracketId")))
+            d["kind"] == "dm" -> nav.navigate(Messages)
+            d["open"] == "today" -> nav.navigate(TodayGraph) { popUpTo(nav.graph.findStartDestination().id); launchSingleTop = true }
+            alliance != null && d["open"] == "game" -> shell.goalForAlliance(alliance)?.let { nav.navigate(Community(it)) } ?: nav.navigate(AllianceChat(alliance))
+            alliance != null -> nav.navigate(AllianceChat(alliance))
+        }
+    }
     val fullScreen = dest?.hasRoute<StudyMode>() == true || dest?.hasRoute<GameNight>() == true || dest?.hasRoute<WhoseDay>() == true || dest?.hasRoute<GamePicker>() == true || dest?.hasRoute<Match>() == true || dest?.hasRoute<Pairings>() == true || dest?.hasRoute<LiveArcade>() == true || dest?.hasRoute<AddGoal>() == true || dest?.hasRoute<AllianceChat>() == true || dest?.hasRoute<Rankings>() == true || dest?.hasRoute<DmThread>() == true
     val name = user?.displayName.orEmpty()
     val reminders by shell.reminders.collectAsStateWithLifecycle(app.thebridge.data.reminders.ReminderSettings())

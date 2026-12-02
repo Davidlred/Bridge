@@ -272,6 +272,7 @@ private fun Hoops(w: HoopsWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMo
         InfoTile(stringResource(R.string.arc_word_time), if (counting) stringResource(R.string.arc_get_ready) else "0:%02d".format(left), Modifier.weight(1f), accent = true)
     }
     var aim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var padAim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val fire by rememberUpdatedState<(Float, Float) -> Unit> { a, p -> if (play && !counting && left > 0) onMove(buildJsonObject { put("angle", a.toDouble()); put("power", p.toDouble()) }) }
     Canvas(Modifier.fillMaxWidth().padding(horizontal = 16.dp).aspectRatio(.75f).clip(RoundedCornerShape(20.dp)).semantics { contentDescription = "Hoops" }
         .pointerInput(Unit) {
@@ -288,7 +289,7 @@ private fun Hoops(w: HoopsWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMo
         val hoop = p(mine?.hoopX ?: 0.0, 1.0)
         drawRect(Color.White, Offset(hoop.x - size.width * .12f, hoop.y - size.width * .16f), Size(size.width * .24f, size.width * .14f), style = Stroke(4f))
         drawCircle(Color(0xFFE2572B), size.width * .06f, hoop, style = Stroke(6f))
-        aim?.let { (a, pw) ->
+        (aim ?: padAim)?.let { (a, pw) ->
             val d = .5 + pw
             val land = p(sin(a.toDouble()) * d, cos(a.toDouble()) * d)
             val from = p(0.0, 0.05)
@@ -300,6 +301,7 @@ private fun Hoops(w: HoopsWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMo
         drawCircle(Color(0xFFE2572B), size.width * .045f, ball - Offset(0f, lift))
     }
     Text(stringResource(R.string.arc_hoops_hint), style = BType.body(12), color = c.mut, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    AimPad(padAim, { padAim = it }, AimRange(.75f), play && !counting && left > 0, fire)
     shot?.let { Text(stringResource(if (it.made) R.string.arc_hoops_in else R.string.arc_hoops_miss), style = BType.body(14, FontWeight.SemiBold), color = if (it.made) c.ok else c.mut,
         textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) }
     Board(w.players.sortedByDescending { it.made }.map { it.userId to "${it.made}" }, ui.me, g.players.associate { it.userId to it.name })
@@ -324,6 +326,7 @@ private fun Golf(w: GolfWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMove
         InfoTile(stringResource(R.string.arc_word_time), "%d:%02d".format(left / 60, left % 60), Modifier.weight(1f), accent = true)
     }
     var aim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var padAim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val canPutt = play && mine?.done == false && !replaying
     val fire by rememberUpdatedState<(Float, Float) -> Unit> { a, p -> if (canPutt) onMove(buildJsonObject { put("angle", a.toDouble()); put("power", p.toDouble()) }) }
     Canvas(Modifier.fillMaxWidth().padding(horizontal = 40.dp).aspectRatio(.5f).clip(RoundedCornerShape(18.dp)).semantics { contentDescription = "Mini Golf" }
@@ -340,13 +343,14 @@ private fun Golf(w: GolfWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMove
         hole.blocks.forEach { b -> val tl = p(b.x0, b.y1); val br = p(b.x1, b.y0); drawRect(Surfaces.wall, tl, Size(br.x - tl.x, br.y - tl.y)) }
         drawCircle(Color(0xFF101810), (w.cupR * size.width).toFloat(), p(hole.cup[0], hole.cup[1]))
         val ballPos = if (replaying) putt!!.rec!!.frames[frame].let { p(it[0], it[1]) } else mine?.ball?.let { p(it[0], it[1]) } ?: p(.5, .15)
-        aim?.let { (a, pw) ->
+        (aim ?: padAim)?.let { (a, pw) ->
             val dir = Offset(sin(a), -cos(a))
             drawLine(Color.White.copy(alpha = .8f), ballPos, ballPos + dir * (size.height * (.08f + pw * .4f)), 3f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
         }
         if (!(putt?.sunk == true && replaying && frame >= (putt.rec?.goneAt?.get("0") ?: Int.MAX_VALUE))) drawCircle(Color.White, (w.ballR * size.width).toFloat(), ballPos)
     }
     Text(stringResource(R.string.arc_golf_hint), style = BType.body(12), color = c.mut, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    AimPad(padAim, { padAim = it }, AimRange(null), canPutt, fire)
     putt?.takeIf { !replaying }?.let {
         Text(stringResource(when { it.sunk -> R.string.arc_golf_sunk; it.picked -> R.string.arc_golf_picked; else -> R.string.arc_golf_rolled }, it.strokes), style = BType.body(14, FontWeight.SemiBold),
             color = if (it.sunk) c.ok else c.mut, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
@@ -378,6 +382,7 @@ private fun Push(w: PushWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMove
         InfoTile(stringResource(if (w.phase == "aim") R.string.arc_push_aim else R.string.arc_push_slide), if (w.phase == "aim") "0:%02d".format(left) else "…", Modifier.weight(1f), accent = w.phase == "aim")
     }
     var aim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var padAim by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     val canAim = play && mine?.out == false && w.phase == "aim"
     val fire by rememberUpdatedState<(Float, Float) -> Unit> { a, p -> if (canAim) onMove(buildJsonObject { put("angle", a.toDouble()); put("power", p.toDouble()) }) }
     Canvas(Modifier.fillMaxWidth().padding(horizontal = 16.dp).aspectRatio(1f).semantics { contentDescription = "Push Out" }
@@ -410,7 +415,7 @@ private fun Push(w: PushWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMove
             drawCircle(TileInk, pr, at, style = Stroke(if (pk.userId == ui.me) 6f else 2f))
             if (pk.aimed && w.phase == "aim") drawCircle(TileInk, pr * .25f, at)
         }
-        val a = aim
+        val a = aim ?: padAim
         if (a != null && mine != null) {
             val from = p(mine.x, mine.y)
             drawLine(if (dark) Color.White else TileInk, from, from + Offset(sin(a.first), -cos(a.first)) * (r * (.15f + a.second * .6f)), 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
@@ -418,6 +423,7 @@ private fun Push(w: PushWorld, g: LiveGameDto, ui: LiveUi, play: Boolean, onMove
     }
     Text(stringResource(if (mine?.out == true) R.string.arc_push_you_out else if (mine?.aimed == true && w.phase == "aim") R.string.arc_push_aimed else R.string.arc_push_hint),
         style = BType.body(13), color = c.mut, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
+    AimPad(padAim, { padAim = it }, AimRange(null), canAim, fire)
     Board(w.pucks.map { it.userId to stringResource(if (it.out) R.string.arc_push_out else R.string.arc_push_on) }, ui.me, g.players.associate { it.userId to it.name })
 }
 

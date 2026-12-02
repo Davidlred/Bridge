@@ -50,9 +50,9 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** A reminder's "Call" button: the alarm goes away and the call sheet opens. */
+    /** A reminder's "Call" button: the alarm goes away and the call sheet opens. A tapped server push opens its screen. */
     private fun handle(intent: android.content.Intent?) {
-        if (intent?.action != app.thebridge.data.reminders.ArcReminders.ACTION_CALL) return
+        if (intent?.action != app.thebridge.data.reminders.ArcReminders.ACTION_CALL) { app.thebridge.data.PushLinks.offer(intent?.extras); return }
         intent.getStringExtra(app.thebridge.data.reminders.ArcReminders.EXTRA_ID)?.let { arc.dismissAlarm(it) }
         intent.getStringExtra(app.thebridge.data.reminders.ArcReminders.EXTRA_CALL)?.let { calls.call(app.thebridge.data.phone.CallTarget.Name(it)) }
     }

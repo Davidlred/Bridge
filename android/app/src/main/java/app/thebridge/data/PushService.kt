@@ -31,12 +31,15 @@ class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val n = message.notification ?: return
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+        // One notification per collapse key, so a repeated nudge replaces the previous one.
+        val id = (message.collapseKey ?: message.messageId ?: n.title.orEmpty()).hashCode()
+        // The push's data rides on the tap, so MainActivity can open the match, bracket, chat or game (PushLinks).
+        val tap = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        message.data.forEach { (k, v) -> tap.putExtra(k, v) }
+        val open = PendingIntent.getActivity(this, id, tap, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val built = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(n.title).setContentText(n.body).setContentIntent(open).setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_SOCIAL).setPriority(NotificationCompat.PRIORITY_HIGH).build()
-        // One notification per collapse key, so a repeated nudge replaces the previous one.
-        val id = (message.collapseKey ?: message.messageId ?: n.title.orEmpty()).hashCode()
         runCatching { NotificationManagerCompat.from(this).notify(id, built) }   // SecurityException if permission was revoked meanwhile
     }
 
