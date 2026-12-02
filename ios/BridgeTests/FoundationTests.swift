@@ -213,6 +213,31 @@ final class FoundationSnapshotTests: XCTestCase {
         let view = #"{"players":["u1","u2"],"next":1,"winner":null,"size":10,"placed":{"u1":true,"u2":true},"mine":{"ships":[{"cells":[0,1,2,3,4]},{"cells":[20,30,40,50]},{"cells":[77,78,79]},{"cells":[62,72,82]},{"cells":[95,96]}],"shots":[0,1,55,66]},"theirs":{"shots":[{"cell":11,"hit":true},{"cell":12,"hit":true},{"cell":44,"hit":false}],"ships":[{"cells":[11,12]}],"left":4},"last":{"by":"u1","cell":12,"hit":true,"sunk":[11,12]}}"#
         verify(MatchContent(model: match("fleet", view: view, turn: "u2"), now: now), named: "arc-fleet")
     }
+    func testArcFleetPlace() {
+        let view = #"{"players":["u1","u2"],"next":null,"winner":null,"size":10,"placed":{"u1":false,"u2":true},"mine":{"ships":null,"shots":[]},"theirs":{"shots":[],"ships":[],"left":5},"last":null}"#
+        verify(MatchContent(model: match("fleet", view: view, turn: nil), now: now), named: "arc-fleet-place")
+    }
+    func testShuffledFleetIsValid() {
+        var g = SystemRandomNumberGenerator()
+        for _ in 0..<200 {
+            let ships = shuffleFleet(using: &g)
+            XCTAssertEqual(ships.map(\.len), fleetLengths)
+            XCTAssertTrue(ships.allSatisfy(\.fits))
+            let cells = ships.flatMap(\.cells)
+            XCTAssertEqual(cells.count, Set(cells).count)
+        }
+        XCTAssertFalse(ShipSpot(x: 6, y: 0, len: 5, across: true).fits)
+        XCTAssertEqual(ShipSpot(x: 2, y: 1, len: 3, across: false).cells, [12, 22, 32])
+    }
+    func testAimButtonsClampOrWrap() {
+        XCTAssertEqual(stepAim((0.54, 0.5), AimRange(maxTurn: 0.55), turn: 1).angle, 0.55, accuracy: 1e-9)
+        XCTAssertEqual(stepAim((0, 1), AimRange(maxTurn: 0.55), power: 1).power, 1, accuracy: 1e-9)
+        XCTAssertEqual(stepAim((0, 0.1), AimRange(maxTurn: 0.55), power: -1).power, 0.1, accuracy: 1e-9)
+        XCTAssertLessThan(stepAim((3.13, 0.5), AimRange(maxTurn: nil), turn: 1).angle, -3.1)
+    }
+    func testPushLinksKeepKnownKeys() {
+        XCTAssertEqual(PushLinks.extract(["matchId": "m1", "aps": ["alert": "x"], "allianceId": ""]), ["matchId": "m1"])
+    }
     func testArcResult() {
         let view = #"{"game":"word","letters":[],"seconds":80,"players":["u2","u1"],"rounds":{"u2":{"ended":true,"score":42,"found":[{"w":"stone","pts":4,"bonus":false}]},"u1":{"ended":true,"score":52,"found":[{"w":"lights","pts":6,"bonus":false}]}}}"#
         verify(MatchContent(model: match("word", view: view, turn: nil, status: "done", winner: "u1", scores: #"{"u1":52,"u2":42}"#), now: now), named: "arc-result")

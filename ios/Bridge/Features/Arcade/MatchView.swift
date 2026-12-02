@@ -439,13 +439,10 @@ struct FleetGame: View {
         let myShips = v.mine.ships ?? []
         let myLeft = myShips.filter { !$0.cells.allSatisfy(v.mine.shots.contains) }.count
         VStack(alignment: .leading, spacing: 14) {
-            HeaderStrip(me: myName(match), mine: String(localized: "\(myLeft) afloat"), middle: turnText(match), them: them, theirs: String(localized: "\(v.theirs.left) afloat"), myTurn: match.myTurn)
+            HeaderStrip(me: myName(match), mine: String(localized: "\(myLeft) afloat"),
+                        middle: v.next == nil && !match.done && v.placed[match.opponent?.id ?? ""] == true && v.placed[match.you] != true ? String(localized: "\(them) is ready") : turnText(match), them: them, theirs: String(localized: "\(v.theirs.left) afloat"), myTurn: match.myTurn)
             if v.placed[match.you] != true {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Hide five ships on a 10 by 10 grid, then take turns firing. Sink all of theirs to win.").font(BFont.body(15)).foregroundStyle(Theme.ink)
-                    Button("Place my ships") { send(["t": "auto"]) }.buttonStyle(PrimaryButtonStyle()).disabled(busy)
-                }
-                .padding(18).background(Theme.s2, in: RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(.horizontal, 16)
+                FleetPlacement(busy: busy, send: send).id(match.id)
             } else {
                 if v.next == nil && !match.done { Text("Waiting for \(them) to place their ships.").font(BFont.body(14)).foregroundStyle(Theme.mut).padding(.horizontal, 16) }
                 Text("\(them.uppercased())'S WATERS").bridgeLabel(10).padding(.horizontal, 16)

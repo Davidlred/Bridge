@@ -69,8 +69,23 @@ final class AppRouter {
     }
 }
 
+/// A tapped server push's data (matchId, bracketId, allianceId, open, kind). MainTabs takes it once someone is signed in.
+@MainActor @Observable
+final class PushLinks {
+    static let shared = PushLinks()
+    var pending: [String: String]?
+    private static let keys = ["matchId", "bracketId", "allianceId", "open", "kind"]
+    nonisolated static func extract(_ info: [AnyHashable: Any]) -> [String: String] {
+        var d: [String: String] = [:]
+        for k in keys { if let v = info[k] as? String, !v.isEmpty { d[k] = v } }
+        return d
+    }
+}
+
 struct MainTabs: View {
     @Environment(AppRouter.self) private var router
+    @Environment(SocialStore.self) private var social
+    private let pushLinks = PushLinks.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var arc = ArcTabClock()
@@ -91,6 +106,29 @@ struct MainTabs: View {
         .arcCallSheet()
         // Arc bubbles only while the app is in front and motion is allowed.
         .task(id: !reduceMotion && scenePhase == .active) { if !reduceMotion && scenePhase == .active { await arc.run() } }
+        // A tapped push: the match, the bracket, the alliance's game card, its chat, Messages or Today.
+        .task(id: pushLinks.pending) { await openPush() }
+    }
+
+    private func openPush() async {
+        guard let d = pushLinks.pending else { return }
+        defer { pushLinks.pending = nil }
+        let alliance = d["allianceId"].flatMap(UUID.init(uuidString:))
+        let route: Route?
+        if let m = d["matchId"] { route = .match(m) }
+        else if let b = d["bracketId"] { route = .pairings(b) }
+        else if d["kind"] == "dm" { route = .messages }
+        else if d["open"] == "today" { route = nil }
+        else if let a = alliance, d["open"] == "game" {
+            let id = a.uuidString.lowercased()
+            if !social.alliances.contains(where: { $0.id == id }) { try? await social.refreshAlliances() }
+            let goal = social.alliances.first { $0.id == id }?.goalId.flatMap(UUID.init(uuidString:))
+            route = goal.map { .community(goalId: $0) } ?? .allianceChat(a)
+        }
+        else if let a = alliance { route = .allianceChat(a) }
+        else { return }
+        router.tab = .today
+        if let route { router.today.append(route) } else { router.today = NavigationPath() }
     }
 }
 

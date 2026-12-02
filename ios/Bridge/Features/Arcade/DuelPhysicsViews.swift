@@ -113,6 +113,7 @@ private struct DartBoard: View {
 struct CupGame: View {
     let match: MatchDTO; let v: CupView; let busy: Bool; let send: ([String: Any]) -> Void
     @State private var aim: (angle: Double, power: Double)?
+    @State private var padAim: Aim?
     var body: some View {
         let other = match.opponent
         let theirCups = v.cups[other?.id ?? ""] ?? []
@@ -137,7 +138,7 @@ struct CupGame: View {
                             if theirCups.contains(i) { ctx.fill(Path(ellipseIn: rect), with: .color(Surfaces.cup)); ctx.stroke(Path(ellipseIn: rect), with: .color(.white), lineWidth: 3) }
                             else { ctx.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.5)), style: StrokeStyle(lineWidth: 2, dash: [8, 6])) }
                         }
-                        if let a = aim {
+                        if let a = aim ?? padAim {
                             let d = 0.9 + a.power * 1.2
                             let land: CGPoint = p(sin(a.angle) * d, cos(a.angle) * d)
                             let from: CGPoint = p(0, 0.05)
@@ -159,6 +160,7 @@ struct CupGame: View {
             .aspectRatio(0.62, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(.horizontal, 16)
             .accessibilityElement().accessibilityLabel(Text("\(theirCups.count) cups"))
             Text("Swipe up to throw · harder goes further").font(BFont.body(12)).foregroundStyle(Theme.mut)
+            AimPad(value: $padAim, range: AimRange(maxTurn: 0.55), enabled: canThrow) { a, p in send(["t": "throw", "angle": a, "power": p]) }
             HStack(spacing: 10) {
                 if v.perks.contains(match.you) {
                     let perk = !v.perkUsed.contains(match.you)
@@ -185,6 +187,7 @@ private func ballColor(_ id: Int) -> Color { id == 0 ? .white : id == 8 ? Color(
 struct PoolGame: View {
     let match: MatchDTO; let v: PoolView; let busy: Bool; let send: ([String: Any]) -> Void
     @State private var aim: (angle: Double, power: Double)?
+    @State private var padAim: Aim?
     private func left(_ g: String?) -> Int { guard let g else { return 7 }; return v.balls.filter { !$0.in && (g == "solids" ? (1...7).contains($0.id) : (9...15).contains($0.id)) }.count }
     private func groupName(_ g: String?) -> String { g == "solids" ? String(localized: "Solids (1–7)") : g == "stripes" ? String(localized: "Stripes (9–15)") : String(localized: "Open table") }
 
@@ -198,6 +201,7 @@ struct PoolGame: View {
             Playback(frames: rec?.frames.count ?? 1, key: AnyHashable(v.shots)) { frame in
                 table(rec: rec, frame: frame, canShoot: match.myTurn && !busy && (rec == nil || frame >= (rec?.frames.count ?? 1) - 1))
             }
+            AimPad(value: $padAim, range: AimRange(maxTurn: nil), enabled: match.myTurn && !busy) { a, p in send(["angle": a, "power": p]) }
             .aspectRatio(1.9, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.horizontal, 12)
             .accessibilityElement().accessibilityLabel(Text("8-Ball"))
             HStack(spacing: 10) {
@@ -245,7 +249,7 @@ struct PoolGame: View {
                         var band = ctx; band.clip(to: Path(ellipseIn: rect)); band.fill(Path(CGRect(x: o.x - r, y: o.y - r * 0.5, width: r * 2, height: r)), with: .color(ballColor(b.id)))
                     } else { ctx.fill(Path(ellipseIn: rect), with: .color(ballColor(b.id))) }
                 }
-                if let a = aim, let cue = v.balls.first(where: { $0.id == 0 && !$0.in }) {
+                if let a = aim ?? padAim, let cue = v.balls.first(where: { $0.id == 0 && !$0.in }) {
                     let from: CGPoint = p(cue.x, cue.y)
                     let len: CGFloat = w * CGFloat(0.15 + a.power * 0.5)
                     ctx.stroke(Path { $0.move(to: from); $0.addLine(to: CGPoint(x: from.x + CGFloat(cos(a.angle)) * len, y: from.y + CGFloat(sin(a.angle)) * len)) }, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: 3, dash: [10, 8]))

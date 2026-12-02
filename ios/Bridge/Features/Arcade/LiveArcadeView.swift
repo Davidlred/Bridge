@@ -231,6 +231,7 @@ private struct LiveBoard: View {
 private struct HoopsPlay: View {
     let w: HoopsWorld; let me: String; let names: [String: String]; let play: Bool; let model: LiveModel; let serverNow: Double; let move: ([String: Any]) -> Void
     @State private var aim: (angle: Double, power: Double)?
+    @State private var padAim: Aim?
     var body: some View {
         let mine = w.players.first { $0.userId == me }
         let shot = model.reply?.decode(HoopsShot.self)
@@ -252,7 +253,7 @@ private struct HoopsPlay: View {
                         let hoop = p(mine?.hoopX ?? 0, 1)
                         ctx.stroke(Path(CGRect(x: hoop.x - wd * 0.12, y: hoop.y - wd * 0.16, width: wd * 0.24, height: wd * 0.14)), with: .color(.white), lineWidth: 4)
                         ctx.stroke(Path(ellipseIn: CGRect(x: hoop.x - wd * 0.06, y: hoop.y - wd * 0.06, width: wd * 0.12, height: wd * 0.12)), with: .color(Color(light: 0xE2572B, dark: 0xE2572B)), lineWidth: 6)
-                        if let a = aim {
+                        if let a = aim ?? padAim {
                             let d: Double = 0.5 + a.power
                             let land: CGPoint = p(sin(a.angle) * d, cos(a.angle) * d)
                             let from: CGPoint = p(0, 0.05)
@@ -271,6 +272,7 @@ private struct HoopsPlay: View {
             .aspectRatio(0.75, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(.horizontal, 16)
             .accessibilityElement().accessibilityLabel(Text("Hoops"))
             Text("Swipe up to shoot. The hoop moves after every shot.").font(BFont.body(12)).foregroundStyle(Theme.mut)
+            AimPad(value: $padAim, range: AimRange(maxTurn: 0.75), enabled: play && !counting && left > 0) { a, p in move(["angle": a, "power": p]) }
             if let s = shot { Text(s.made ? "Basket." : "Missed.").font(BFont.body(14, .semibold)).foregroundStyle(s.made ? Theme.ok : Theme.mut) }
             LiveBoard(rows: w.players.sorted { $0.made > $1.made }.map { ($0.userId, "\($0.made)") }, me: me, names: names)
         }
@@ -282,6 +284,7 @@ private struct HoopsPlay: View {
 private struct GolfPlay: View {
     let w: GolfWorld; let me: String; let names: [String: String]; let play: Bool; let model: LiveModel; let serverNow: Double; let move: ([String: Any]) -> Void
     @State private var aim: (angle: Double, power: Double)?
+    @State private var padAim: Aim?
     var body: some View {
         let mine = w.players.first { $0.userId == me }
         let putt = model.reply?.decode(GolfPutt.self)
@@ -309,6 +312,7 @@ private struct GolfPlay: View {
                 }
             }
             Text("Pull back from the ball and let go to putt.").font(BFont.body(12)).foregroundStyle(Theme.mut)
+            AimPad(value: $padAim, range: AimRange(maxTurn: nil), enabled: play && mine?.done == false) { a, p in move(["angle": a, "power": p]) }
             if w.perks.contains(me) {
                 let can = mine?.mulligan == false
                 InfoTile(label: String(localized: "Streak bonus"), value: can ? String(localized: "Take your last putt again") : String(localized: "Used"), accent: can,
@@ -330,7 +334,7 @@ private struct GolfPlay: View {
                 ctx.fill(Path(ellipseIn: CGRect(x: cup.x - cr, y: cup.y - cr, width: cr * 2, height: cr * 2)), with: .color(Color(light: 0x101810, dark: 0x101810)))
                 if let ball, !hideBall {
                     let o = p(ball.0, ball.1), br = CGFloat(w.ballR) * wd
-                    if let a = aim {
+                    if let a = aim ?? padAim {
                         let len: CGFloat = h * CGFloat(0.08 + a.power * 0.4)
                         ctx.stroke(Path { $0.move(to: o); $0.addLine(to: CGPoint(x: o.x + CGFloat(sin(a.angle)) * len, y: o.y - CGFloat(cos(a.angle)) * len)) }, with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
                     }
@@ -355,6 +359,7 @@ private struct GolfPlay: View {
 private struct PushPlay: View {
     let w: PushWorld; let me: String; let names: [String: String]; let play: Bool; let serverNow: Double; let move: ([String: Any]) -> Void
     @State private var aim: (angle: Double, power: Double)?
+    @State private var padAim: Aim?
     var body: some View {
         let order = w.pucks.map(\.userId)
         let mine = w.pucks.first { $0.userId == me }
@@ -389,7 +394,7 @@ private struct PushPlay: View {
                             ctx.stroke(Path(ellipseIn: rect), with: .color(arcadeInk), lineWidth: pk.userId == me ? 6 : 2)
                             if pk.aimed && w.phase == "aim" { ctx.fill(Path(ellipseIn: CGRect(x: c.x - pr * 0.25, y: c.y - pr * 0.25, width: pr * 0.5, height: pr * 0.5)), with: .color(arcadeInk)) }
                         }
-                        if let a = aim, let m = mine {
+                        if let a = aim ?? padAim, let m = mine {
                             let from: CGPoint = p(m.x, m.y)
                             let len: CGFloat = r * CGFloat(0.15 + a.power * 0.6)
                             ctx.stroke(Path { $0.move(to: from); $0.addLine(to: CGPoint(x: from.x + CGFloat(sin(a.angle)) * len, y: from.y - CGFloat(cos(a.angle)) * len)) }, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 4, dash: [10, 8]))
@@ -408,6 +413,7 @@ private struct PushPlay: View {
             .accessibilityElement().accessibilityLabel(Text("Push Out"))
             Text(mine?.out == true ? "You're out. Watch how it ends." : mine?.aimed == true && w.phase == "aim" ? "Aimed. Waiting for the others." : "Pull back from your puck and let go to aim your flick.")
                 .font(BFont.body(13)).foregroundStyle(Theme.mut).multilineTextAlignment(.center)
+            AimPad(value: $padAim, range: AimRange(maxTurn: nil), enabled: play && mine?.out == false && w.phase == "aim") { a, p in move(["angle": a, "power": p]) }
             LiveBoard(rows: w.pucks.map { ($0.userId, $0.out ? String(localized: "Out") : String(localized: "Still on")) }, me: me, names: names)
         }
     }

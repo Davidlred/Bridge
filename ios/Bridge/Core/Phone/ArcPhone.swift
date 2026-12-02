@@ -197,7 +197,12 @@ final class ArcNotificationDelegate: NSObject, UNUserNotificationCenterDelegate,
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let info = response.notification.request.content.userInfo
         guard response.notification.request.identifier.hasPrefix(ArcReminders.prefix),
-              let id = (info["id"] as? String).flatMap(UUID.init(uuidString:)) else { return }
+              let id = (info["id"] as? String).flatMap(UUID.init(uuidString:)) else {
+            // A server push (match, bracket, game night, mention, DM): open its screen.
+            let data = PushLinks.extract(info)
+            if !data.isEmpty { await MainActor.run { PushLinks.shared.pending = data } }
+            return
+        }
         let text = info["text"] as? String ?? ""
         let call = (info["call"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         switch response.actionIdentifier {
