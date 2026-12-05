@@ -74,7 +74,7 @@ final class AppRouter {
 final class PushLinks {
     static let shared = PushLinks()
     var pending: [String: String]?
-    private static let keys = ["matchId", "bracketId", "allianceId", "open", "kind"]
+    private nonisolated static let keys = ["matchId", "bracketId", "allianceId", "open", "kind"]
     nonisolated static func extract(_ info: [AnyHashable: Any]) -> [String: String] {
         var d: [String: String] = [:]
         for k in keys { if let v = info[k] as? String, !v.isEmpty { d[k] = v } }
