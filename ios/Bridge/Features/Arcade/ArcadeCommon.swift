@@ -97,13 +97,13 @@ struct HeaderStrip: View {
             Avatar(name: me, size: 30, ink: Theme.ink)
             VStack(alignment: .leading, spacing: 1) {
                 Text("YOU").bridgeLabel(9)
-                Text(mine).font(BFont.display(17)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(mine).font(BFont.display(17)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(middle.uppercased()).bridgeLabel(9.5, color: myTurn ? Theme.acc : Theme.mut).multilineTextAlignment(.center).lineLimit(2).frame(maxWidth: .infinity)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(them.uppercased()).bridgeLabel(9).lineLimit(1)
-                Text(theirs).font(BFont.display(17)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(theirs).font(BFont.display(17)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
             Avatar(name: them, size: 30, ink: Theme.ink)
