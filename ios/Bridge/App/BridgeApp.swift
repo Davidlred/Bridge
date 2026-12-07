@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import Network
+import BackgroundTasks
 
 @main
 struct BridgeApp: App {
@@ -16,6 +17,13 @@ struct BridgeApp: App {
     @State private var billing = BillingStore()
     @AppStorage("themeOverride") private var themeOverride: String = "system"
     @Environment(\.scenePhase) private var scenePhase
+
+    /// iOS decides when it actually runs (usually a few times a day for an app in use); asking again replaces the request.
+    nonisolated static func scheduleRefresh() {
+        let r = BGAppRefreshTaskRequest(identifier: "app.thebridge.sync")
+        r.earliestBeginDate = Date(timeIntervalSinceNow: 4 * 3600)
+        try? BGTaskScheduler.shared.submit(r)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -38,13 +46,17 @@ struct BridgeApp: App {
         }
         .modelContainer(Persistence.container)
         .onChange(of: scenePhase) { _, phase in
+            // Ask iOS for a background refresh, so reminders are laid out again even if the app isn't opened for days.
+            if phase == .background { BridgeApp.scheduleRefresh() }
             if phase == .active {
                 RhythmStore.recordOpen(wifi: network.wifi)          // only with "Let Arc learn my routine"
                 Task { await SyncEngine.shared.drain(reason: .foreground); await NotificationScheduler.shared.reschedule() }
             }
         }
         .backgroundTask(.appRefresh("app.thebridge.sync")) {
+            BridgeApp.scheduleRefresh()
             await SyncEngine.shared.drain(reason: .background)
+            await NotificationScheduler.shared.reschedule()
         }
     }
 }
