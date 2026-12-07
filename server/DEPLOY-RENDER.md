@@ -100,7 +100,18 @@ Without this, the app says a reset link was sent but nothing arrives.
 - **Per person per day:** 30 coach messages, 8 images and 20 Reality Checks (unchanged).
 - **COMMUNITY_OPEN_NOW = true**: testers can make alliances without the 7-day streak. Set it to `false` before launch.
 
+## Push notifications (Android)
+Without this, "Your turn", game night, mentions and DM alerts only show once the app is open.
+1. Open **console.firebase.google.com** → project **the-bridge-2ea37** (the one `android/app/google-services.json`
+   belongs to) → gear icon → **Project settings** → **Service accounts** → **Generate new private key**. A `.json`
+   file downloads. Keep it private; never put it in the repo or in chat.
+2. Render → the bridge-api service → **Environment** → **Add environment variable**: key `FCM_SERVICE_ACCOUNT_JSON`,
+   value: open the `.json` file in Notepad, select all, paste. **Save changes** (Render redeploys).
+3. Open `https://<your-service>.onrender.com/healthz`. It should say `"push":{"android":true,...}`.
+4. On the phone, sign out and back in once so the app sends its push token again.
+
+iPhone push needs an Apple Developer account (an APNs key: `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`,
+`APNS_BUNDLE_ID`). Sideloaded AltStore builds can't receive push at all.
+
 ## Not set up yet (the app still works without them)
-- **Push notifications:** these need Firebase (Android) and an Apple Developer account (iOS). Without them, events
-  still show in the app.
 - **Payments** (RevenueCat): Plus can't be bought yet.

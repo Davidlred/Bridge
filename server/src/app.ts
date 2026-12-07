@@ -66,7 +66,7 @@ export async function buildApp() {
   });
 
   // "service" lets development builds of the apps find this server on the Wi-Fi when the PC's address changes.
-  app.get('/healthz', async () => { await sql`select 1`; return { ok: true, service: 'the-bridge' }; });
+  app.get('/healthz', async () => { await sql`select 1`; return { ok: true, service: 'the-bridge', push: { android: !!env.FCM_SERVICE_ACCOUNT_JSON, ios: !!(env.APNS_KEY_P8 && env.APNS_KEY_ID && env.APNS_TEAM_ID && env.APNS_BUNDLE_ID) } }; });
   app.get('/healthz/ai', async () => (await import('./ai/replicate.js')).aiStatus());
 
   await app.register(authRoutes);
