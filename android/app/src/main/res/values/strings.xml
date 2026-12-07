@@ -402,6 +402,11 @@
     <string name="settings_notifications">Notifications</string>
     <string name="settings_daily_reminder">Daily reminder</string>
     <string name="settings_streak_risk">Streak at risk</string>
+    <string name="settings_exact">Reminders on the minute</string>
+    <string name="settings_allow">Allow</string>
+    <string name="settings_battery">Battery saving</string>
+    <string name="settings_battery_fix">Turn off</string>
+    <string name="settings_delivery_note">Your phone is holding reminders back until you open the app. Allow the setting above; for battery saving, open Battery and choose Unrestricted.</string>
     <string name="settings_off">Off</string>
     <string name="settings_photo">Photo</string>
     <string name="settings_remove_photo">Remove photo and its images</string>

@@ -68,8 +68,9 @@ object TaskTime {
 }
 
 /**
- * Local reminders, scheduled on the device so they work offline. Only the next 24 hours are scheduled;
- * a 03:05 alarm (and every change to the plan) schedules the next batch. Wall-clock times, so DST shifts don't move them.
+ * Local reminders, scheduled on the device so they work offline and with the app closed. Only the next 24 hours are
+ * scheduled; a 03:05 alarm, every change to the plan and every time the app comes to the front lay out the next batch.
+ * Wall-clock times, so DST shifts don't move them.
  */
 @Singleton
 class ReminderScheduler @Inject constructor(
@@ -108,7 +109,10 @@ class ReminderScheduler @Inject constructor(
             if (!whenAt.isAfter(now)) whenAt = whenAt.plusDays(1)
             val intent = Intent(ctx, ReminderReceiver::class.java).setAction(action).apply(extras)
             val ms = whenAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pending(intent, action.hashCode()))
+            // On the minute when the phone allows it; otherwise Android may hold the alarm back for a long time.
+            val pi = pending(intent, action.hashCode())
+            if (Delivery.exactAllowed(ctx)) runCatching { alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi) }.onFailure { alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi) }
+            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
             ids += action
         }
         val hasGoals = db.goals().activeCount() > 0

@@ -353,6 +353,15 @@ private fun MainShell(shell: ShellViewModel, offlineBannerShown: Boolean) {
             }
             navigation<ProfileGraph>(startDestination = Profile) {
                 composable<Profile> {
+                    // Read again whenever Profile comes back to the front, e.g. after the user changed it in Settings.
+                    val ctx = LocalContext.current
+                    var exactBlocked by remember { mutableStateOf(false) }
+                    var batteryLimited by remember { mutableStateOf(false) }
+                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                        exactBlocked = !app.thebridge.data.reminders.Delivery.exactAllowed(ctx)
+                        batteryLimited = !app.thebridge.data.reminders.Delivery.batteryUnrestricted(ctx)
+                        onPauseOrDispose {}
+                    }
                     ProfileScreen(
                         name, user?.email, user?.createdAt?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() },
                         onLogOut = { if (queued > 0 || dmMessages > 0) sheet = "logout" else shell.logOut() },
@@ -364,6 +373,8 @@ private fun MainShell(shell: ShellViewModel, offlineBannerShown: Boolean) {
                         analytics = analyticsOn, onAnalytics = shell::setAnalytics,
                         appearance = appearance, onAppearance = shell::setAppearance,
                         learnRoutine = learnRoutine, onLearnRoutine = { shell.setLearnRoutine(it) },
+                        exactBlocked = exactBlocked, onAllowExact = { app.thebridge.data.reminders.Delivery.openExact(ctx) },
+                        batteryLimited = batteryLimited, onBattery = { app.thebridge.data.reminders.Delivery.openBattery(ctx) },
                     )
                 }
                 composable<HallOfFame> { app.thebridge.feature.community.HallRoute(onBack = { nav.popBackStack() }) }

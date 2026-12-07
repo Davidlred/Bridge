@@ -89,6 +89,8 @@ fun ProfileScreen(
     appearance: String = "system", onAppearance: (String) -> Unit = {},
     learnRoutine: Boolean = false, onLearnRoutine: (Boolean) -> Unit = {},
     whoseDayList: Boolean = true, onWhoseDayList: (Boolean) -> Unit = {},
+    /** The phone is holding reminders back: alarms on the minute not allowed, or battery saving on for the app. */
+    exactBlocked: Boolean = false, onAllowExact: () -> Unit = {}, batteryLimited: Boolean = false, onBattery: () -> Unit = {},
 ) {
     var choosingLook by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var renaming by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -117,7 +119,16 @@ fun ProfileScreen(
             SettingsValue(stringResource(R.string.settings_daily_reminder), reminders.daily?.let { reminderTime(it, reminders.learned) } ?: stringResource(R.string.settings_off), onDaily)
             HorizontalDivider(color = c.line)
             SettingsValue(stringResource(R.string.settings_streak_risk), reminders.streakRisk?.let { reminderTime(it, reminders.learned) } ?: stringResource(R.string.settings_off), onRisk)
+            if (exactBlocked) {
+                HorizontalDivider(color = c.line)
+                SettingsValue(stringResource(R.string.settings_exact), stringResource(R.string.settings_allow), onAllowExact)
+            }
+            if (batteryLimited) {
+                HorizontalDivider(color = c.line)
+                SettingsValue(stringResource(R.string.settings_battery), stringResource(R.string.settings_battery_fix), onBattery)
+            }
         }
+        if (exactBlocked || batteryLimited) Text(stringResource(R.string.settings_delivery_note), style = BType.body(13, lineHeight = 1.45f), color = c.mut)
         SettingsSection(stringResource(R.string.settings_coach)) {
             SettingsValue(stringResource(R.string.settings_coach_name), coachName) { renaming = true }
             HorizontalDivider(color = c.line)

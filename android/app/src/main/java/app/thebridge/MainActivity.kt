@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var rhythm: app.thebridge.data.RhythmStore
     @Inject lateinit var calls: app.thebridge.data.phone.ArcCalls
     @Inject lateinit var arc: app.thebridge.data.reminders.ArcReminders
+    @Inject lateinit var reminders: app.thebridge.data.reminders.ReminderScheduler
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,5 +64,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { rhythm.recordOpen() }
         // Picks up "Alarms & reminders" being allowed in Settings, so Arc's reminders ring on the minute.
         lifecycleScope.launch { arc.rescheduleAll() }
+        // Same for daily, streak and task reminders; also re-arms any that a phone's battery saver dropped.
+        lifecycleScope.launch { reminders.reschedule() }
     }
 }
